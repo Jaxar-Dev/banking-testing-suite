@@ -1,0 +1,27 @@
+{
+  "name": "banking-testing-suite",
+  "version": "1.0.0",
+  "description": "Black-box testing suite for the Banking ecosystem. Features Gherkin/Cucumber, Playwright, k6, and contract testing.",
+  "type": "module",
+  "scripts": {
+    "test:functional": "cucumber-js features/**/*.feature",
+    "test:e2e": "cucumber-js e2e/features/**/*.feature",
+    "test:contract": "vitest run contract",
+    "test:performance": "docker run --rm -v $(pwd)/performance:/perf -e API_URL=http://host.docker.internal:3000 loadimpact/k6 run /perf/load-test.js",
+    "test:api:lint": "spectral lint openapi/payments-api.yaml",
+    "test:api:fuzz": "docker run --rm -v $(pwd)/openapi:/openapi schemathesis/schemathesis run /openapi/payments-api.yaml --base-url http://host.docker.internal:3000",
+    "playwright:install": "playwright install --with-deps chromium"
+  },
+  "dependencies": {
+    "axios": "^1.7.9",
+    "expect": "^29.7.0"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "^11.1.1",
+    "@pact-foundation/pact": "^13.2.0",
+    "@playwright/test": "^1.49.1",
+    "@stoplight/spectral-cli": "^6.11.1",
+    "playwright": "^1.49.1",
+    "vitest": "^2.1.8"
+  }
+}

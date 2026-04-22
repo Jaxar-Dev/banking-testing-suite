@@ -1,0 +1,18 @@
+extends: ["spectral:oas", "spectral:common"]
+rules:
+  operation-operationId: error
+  info-contact: warn
+  info-description: error
+  no-eval: error
+  no-unresolved-refs: error
+  openapi-tags: warn
+  path-params: error
+  schema-names-pascal-case:
+    description: Schema names must be PascalCase
+    message: "{{property}} is not PascalCase"
+    severity: warn
+    given: "$.components.schemas.*~"
+    then:
+      function: pattern
+      functionOptions:
+        match: "^[A-Z][a-zA-Z0-9]+$"

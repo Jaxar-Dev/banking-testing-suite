@@ -1,0 +1,366 @@
+openapi: 3.1.0
+info:
+  title: BaaS Payment API
+  description: Pedagogical API for Fintech BaaS Payment Orchestration.
+  version: 1.0.0
+  contact:
+    name: Antigravity Team
+    url: https://github.com/google-deepmind/antigravity
+
+servers:
+  - url: http://localhost:3000
+    description: Local Development Server
+
+tags:
+  - name: Payments
+    description: Payment orchestration operations
+  - name: Merchants
+    description: Merchant management
+  - name: Webhooks
+    description: Inbound webhooks from providers
+  - name: Infrastructure
+    description: Health and system status
+
+paths:
+  /health:
+    get:
+      tags:
+        - Infrastructure
+      summary: Health check
+      operationId: getHealth
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: "UP" }
+                  timestamp: { type: string, format: date-time }
+
+  /merchants:
+    post:
+      tags:
+        - Merchants
+      summary: Create a new merchant
+      operationId: createMerchant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MerchantCreate'
+      responses:
+        '201':
+          description: Merchant created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Merchant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /merchants/{merchantId}:
+    parameters:
+      - name: merchantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Merchants
+      summary: Get merchant details
+      operationId: getMerchant
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Merchant'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /payments:
+    post:
+      tags:
+        - Payments
+      summary: Create a payment intent
+      operationId: createPayment
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentCreate'
+      responses:
+        '201':
+          description: Payment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /payments/{paymentId}:
+    parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Payments
+      summary: Get payment details
+      operationId: getPayment
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /payments/{paymentId}/authorize:
+    post:
+      tags:
+        - Payments
+      summary: Authorize a payment
+      operationId: authorizePayment
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Authorization initiated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /payments/{paymentId}/capture:
+    post:
+      tags:
+        - Payments
+      summary: Capture an authorized payment
+      operationId: capturePayment
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaptureRequest'
+      responses:
+        '200':
+          description: Capture initiated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /payments/{paymentId}/refunds:
+    post:
+      tags:
+        - Payments
+      summary: Refund a captured payment
+      operationId: refundPayment
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundCreate'
+      responses:
+        '201':
+          description: Refund created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refund'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /payments/{paymentId}/cancel:
+    post:
+      tags:
+        - Payments
+      summary: Cancel a payment
+      operationId: cancelPayment
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Payment cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /webhooks/provider:
+    post:
+      tags:
+        - Webhooks
+      summary: Receive events from payment provider
+      operationId: providerWebhook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderEvent'
+      responses:
+        '200':
+          description: Webhook processed
+        '204':
+          description: Webhook already processed (duplicate)
+
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Unique key to ensure request idempotency
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+      description: Correlation ID for request tracing
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Conflict with current state
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Merchant:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        status: { type: string, enum: [active, inactive] }
+        createdAt: { type: string, format: date-time }
+      required: [id, name, status]
+
+    MerchantCreate:
+      type: object
+      properties:
+        name: { type: string }
+      required: [name]
+
+    Payment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        merchantId: { type: string, format: uuid }
+        amount: { type: integer, description: "Amount in cents" }
+        currency: { type: string, pattern: "^[A-Z]{3}$" }
+        status:
+          type: string
+          enum: [created, authorized, partially_captured, captured, partially_refunded, refunded, cancelled, failed]
+        captureMode: { type: string, enum: [manual, automatic] }
+        idempotencyKey: { type: string }
+        providerPaymentId: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, merchantId, amount, currency, status]
+
+    PaymentCreate:
+      type: object
+      properties:
+        merchantId: { type: string, format: uuid }
+        amount: { type: integer, minimum: 1 }
+        currency: { type: string, pattern: "^[A-Z]{3}$" }
+        captureMode: { type: string, enum: [manual, automatic], default: manual }
+      required: [merchantId, amount, currency]
+      example:
+        merchantId: "550e8400-e29b-41d4-a716-446655440000"
+        amount: 10000
+        currency: "EUR"
+        captureMode: "manual"
+
+    CaptureRequest:
+      type: object
+      properties:
+        amount: { type: integer, description: "Partial capture amount. If omitted, full capture." }
+
+    Refund:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        paymentId: { type: string, format: uuid }
+        amount: { type: integer }
+        reason: { type: string }
+        status: { type: string, enum: [pending, succeeded, failed] }
+        createdAt: { type: string, format: date-time }
+      required: [id, paymentId, amount, status]
+
+    RefundCreate:
+      type: object
+      properties:
+        amount: { type: integer, minimum: 1 }
+        reason: { type: string }
+      required: [amount]
+
+    ProviderEvent:
+      type: object
+      properties:
+        id: { type: string }
+        paymentId: { type: string }
+        eventType: { type: string, enum: [PAYMENT_AUTHORIZED, PAYMENT_CAPTURED, PAYMENT_REFUNDED, PAYMENT_FAILED] }
+        payload: { type: object }
+        receivedAt: { type: string, format: date-time }
+      required: [id, paymentId, eventType]
+
+    Error:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details: { type: object }
+        requestId: { type: string, format: uuid }
+      required: [code, message]
