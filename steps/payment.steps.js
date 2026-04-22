@@ -1,24 +1,9 @@
-import { Given, When, Then, BeforeAll, AfterAll } from '@cucumber/cucumber';
+import { Given, When, Then } from '@cucumber/cucumber';
 import axios from 'axios';
 import { expect } from 'expect';
-import app from '../../../src/app.js';
-import db from '../../../src/repositories/db.js';
 
-let server;
-const baseURL = 'http://localhost:3333';
+const baseURL = process.env.API_URL || 'http://localhost:3000';
 const apiClient = axios.create({ baseURL, validateStatus: false });
-
-BeforeAll(async () => {
-  // Start server on a specific port for testing
-  server = app.listen(3333);
-  await db.migrate.latest();
-  await db.seed.run();
-});
-
-AfterAll(async () => {
-  await db.destroy();
-  server.close();
-});
 
 let currentMerchantId = '550e8400-e29b-41d4-a716-446655440000';
 let currentPaymentId = null;
@@ -76,7 +61,9 @@ When('le marchand capture le paiement pour le montant total', async function () 
 });
 
 When('le marchand rembourse le paiement pour le montant total', async function () {
-  const payment = await db('payments').where({ id: currentPaymentId }).first();
+  const res = await apiClient.get(`/payments/${currentPaymentId}`);
+  const payment = res.data;
+  
   lastResponse = await apiClient.post(`/payments/${currentPaymentId}/refunds`, {
     amount: payment.amount,
     reason: 'Cucumber test refund'
